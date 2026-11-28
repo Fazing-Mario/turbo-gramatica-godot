@@ -32,8 +32,14 @@ func menu() -> void:
 	var v := Game.tela(self, "", " ")
 	var t := Game.rotulo(v, "TURBO GRAMÁTICA RACER", 64, Game.AMARELO)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var sub := Game.rotulo(v, "Campeonato de corrida e gramática · %d questões do edital" % QuizManager.perguntas.size(), 22, Color("#9fb4ff"))
+	t.add_theme_constant_override("outline_size", 14)  # logo com contorno grosso e sombra dura, estilo capa de jogo
+	t.add_theme_color_override("font_shadow_color", Color("#c0392b"))
+	t.add_theme_constant_override("shadow_offset_x", 5)
+	t.add_theme_constant_override("shadow_offset_y", 5)
+	t.add_theme_constant_override("shadow_outline_size", 14)
+	var sub := Game.rotulo(v, "Campeonato de corrida e gramática · %d questões do edital" % QuizManager.perguntas.size(), 22, Color("#cfd8ff"))
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sub.add_theme_constant_override("outline_size", 6)
 	var c := CenterContainer.new()
 	Game.expande(c)
 	v.add_child(c)

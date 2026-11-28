@@ -159,7 +159,13 @@ var _rn := 0                     # quadriláteros acumulados no quadro
 var p3 = null                    # mundo 3D retrô (Pista3D.gd) quando Game.s.graf == "3d"
 
 
+func _exit_tree() -> void:
+	Game.em_corrida = false
+
+
 func _ready() -> void:
+	Game.em_corrida = true
+	Game.fundo_menu(false)
 	g = Game.gp
 	T = Game.PISTAS[g]
 	cat = Game.s.cat
@@ -175,16 +181,8 @@ func _ready() -> void:
 	font = ThemeDB.fallback_font.duplicate()
 	if font is FontFile:
 		font.antialiasing = TextServer.FONT_ANTIALIASING_NONE
-	for k in ["ceu0:3", "ceu1:4", "astro:5", "serra1:7", "serra2:8", "g0:10", "g1:11", "p0:12", "p1:13", "z0:14", "z1:15", "folha:16"]:
-		var par: PackedStringArray = k.split(":")
-		C[par[0]] = Color(T[int(par[1])])
+	C = Game.paleta(T, cat)
 	terra = cat == "rali"
-	if terra:  # estrada de terra: chão batido puxado para a cor do gramado local, bordas de barro e sulcos de pneu
-		C.p0 = Color("#875531").lerp(C.g0, 0.08)
-		C.p1 = Color("#7b4c2c").lerp(C.g0, 0.08)
-		C.z0 = Color("#55361c")
-		C.z1 = C.g1.lerp(Color("#55361c"), 0.6)
-		C.sulco = C.p0.darkened(0.22)
 	for k in 14:
 		_ceu_c.append(C.ceu0.lerp(C.ceu1, k / 13.0))
 	_ent_caixa = _ent("caixa", 0.0, 0)

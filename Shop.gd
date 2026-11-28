@@ -3,7 +3,6 @@ extends Control
 ## Toda peça passa por uma INSPEÇÃO de perguntas (nível n exige n acertos seguidos); reprovar custa 25% do preço.
 
 const Quiz = preload("res://Quiz.gd")
-const Car = preload("res://Car.gd")
 const Pecas = preload("res://Pecas.gd")
 
 var _sub := ""  # categoria aberta na tela de escolha/inspeção ("" = garagem)
@@ -12,6 +11,9 @@ var _sub := ""  # categoria aberta na tela de escolha/inspeção ("" = garagem)
 func _ready() -> void:
 	Som.musica("menu")
 	garagem("")
+	if Pecas.atlas == null:  # na primeira visita, os ícones ganham o atlas um quadro depois
+		await Pecas.prepara()
+		garagem("")
 
 
 func _unhandled_input(e: InputEvent) -> void:
@@ -38,15 +40,6 @@ func _ouvir(extra: Array = []) -> void:
 	tw.tween_callback(Som.motor.bind(-1))
 
 
-## Área com o desenho de uma peça; id "" = vaga vazia.
-func _icone(pai: Control, id: String, esc: float) -> Control:
-	var c := Control.new()
-	c.custom_minimum_size = Vector2(48, 32) * esc
-	c.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST  # texto do desenho ampliado sem borrar
-	c.draw.connect(func(): Pecas.desenhar(c, id, Vector2(24, 16) * esc, esc))
-	pai.add_child(c)
-	return c
-
 
 func garagem(msg: String, foco := "") -> void:
 	_sub = ""
@@ -64,11 +57,19 @@ func garagem(msg: String, foco := "") -> void:
 	duas.add_child(pc)
 	var esq := VBoxContainer.new()
 	pc.add_child(esq)
-	var prev := Control.new()
+	var prev := SubViewportContainer.new()  # o carro em 3D girando, no visual PS1 da corrida
 	prev.custom_minimum_size = Vector2(400, 150)
+	prev.stretch = true
+	prev.stretch_shrink = 2
+	prev.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var sv := SubViewport.new()
+	sv.own_world_3d = true
+	sv.transparent_bg = true
+	prev.add_child(sv)
+	var vt = preload("res://Vitrine.gd").new()
+	vt.com_fundo = false
+	sv.add_child(vt)
 	var eq: Array = Game.EQUIPES[Game.equipe_de(Game.EU)]
-	prev.draw.connect(func(): Car.desenhar(prev, Vector2(200, 146), 3.6, int(Game.s.carro), Color(Game.PINT[int(Game.s.cor)][1]), 0, false,
-		Game.asa(), Game.s.cat, Color(eq[1])))
 	esq.add_child(prev)
 	var md := Game.carro_base()
 	var gt: bool = Game.s.cat == "gt"
@@ -114,7 +115,7 @@ func garagem(msg: String, foco := "") -> void:
 		var nomes := []
 		for j in 3:  # as 3 vagas da categoria: peça instalada ou vazia
 			var id: String = Game.peca(k, j)[0] if j < n else ""
-			_icone(linha, id, 1.5)
+			Pecas.icone(linha, id, 2.0)
 			if j < n:
 				nomes.append(Game.peca(k, j)[1])
 		var prox := "COMPLETO" if n >= 3 else "Próximo: %s ($ %d) ou %s ($ %d)" % [
@@ -205,7 +206,7 @@ func _escolher(k: String) -> void:
 		painel.add_child(col)
 		var cx := CenterContainer.new()
 		col.add_child(cx)
-		_icone(cx, pc[0], 6.0)
+		Pecas.icone(cx, pc[0], 6.0, true)
 		Game.rotulo(col, pc[1], 28, Game.AMARELO)
 		Game.rotulo(col, pc[2], 20, Color("#cfd8ff"), true)
 		for e in pc[3]:  # ganho em verde, perda em vermelho

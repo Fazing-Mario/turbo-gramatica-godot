@@ -171,6 +171,10 @@ var gp := 0          # grande prêmio escolhido
 var grid := 12       # posição de largada vinda da classificatória
 var abrir := ""      # sub-tela a abrir ao voltar para o Main ("campeonato")
 var teste := false   # testes automáticos: salvar() não grava nada
+var em_corrida := false  # a corrida desenha o próprio mundo: a vitrine dos menus para de renderizar
+var _fundo: CanvasLayer  # vitrine 3D atrás de todas as telas de menu (ver fundo_menu)
+var _fundo_vp: SubViewport
+var _vitrine
 
 
 func _ready() -> void:
@@ -396,6 +400,22 @@ func melhor_pos() -> int:
 	return m
 
 
+## Cores da pista T (uma linha de PISTAS) na categoria cat: céu, serras, grama, pista e zebras.
+## No rali a pista é de terra: chão batido puxado para a cor do gramado local, bordas de barro e sulcos de pneu.
+func paleta(T: Array, cat: String) -> Dictionary:
+	var C := {}
+	for k in ["ceu0:3", "ceu1:4", "astro:5", "serra1:7", "serra2:8", "g0:10", "g1:11", "p0:12", "p1:13", "z0:14", "z1:15", "folha:16"]:
+		var par: PackedStringArray = k.split(":")
+		C[par[0]] = Color(T[int(par[1])])
+	if cat == "rali":
+		C.p0 = Color("#875531").lerp(C.g0, 0.08)
+		C.p1 = Color("#7b4c2c").lerp(C.g0, 0.08)
+		C.z0 = Color("#55361c")
+		C.z1 = C.g1.lerp(Color("#55361c"), 0.6)
+		C.sulco = C.p0.darkened(0.22)
+	return C
+
+
 ## Carro-base da categoria atual: o modelo da garagem no GT, o carro da categoria nas demais.
 func carro_base() -> Dictionary:
 	var c = CATEGORIAS[s.cat].carro
@@ -523,23 +543,63 @@ func _caixa(fundo: Color, borda: Color, larg := 2) -> StyleBoxFlat:
 	b.border_color = borda
 	b.set_border_width_all(larg)
 	b.set_content_margin_all(10)
+	if fundo.a > 0.0:  # sombra dura deslocada, como nos menus de console antigos
+		b.shadow_color = Color(0, 0, 0, 0.55)
+		b.shadow_size = 1
+		b.shadow_offset = Vector2(4, 4)
 	return b
+
+
+## Vitrine 3D (Vitrine.gd) atrás das telas de menu, com linhas de TV e um véu escuro para o texto ler bem.
+## Fica no Game (autoload), então sobrevive às trocas de cena; na corrida fica escondida e sem renderizar.
+func fundo_menu(mostrar: bool) -> void:
+	if _fundo == null:
+		if not mostrar:
+			return
+		_fundo = CanvasLayer.new()
+		_fundo.layer = -10
+		var box := SubViewportContainer.new()
+		box.set_anchors_preset(Control.PRESET_FULL_RECT)
+		box.stretch = true
+		box.stretch_shrink = 3
+		box.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var crt := ShaderMaterial.new()
+		crt.shader = preload("res://crt.gdshader")
+		box.material = crt
+		_fundo_vp = SubViewport.new()
+		_fundo_vp.own_world_3d = true
+		box.add_child(_fundo_vp)
+		_vitrine = preload("res://Vitrine.gd").new()
+		_fundo_vp.add_child(_vitrine)
+		_fundo.add_child(box)
+		var veu := ColorRect.new()
+		veu.color = Color(0.02, 0.03, 0.1, 0.45)
+		veu.set_anchors_preset(Control.PRESET_FULL_RECT)
+		veu.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_fundo.add_child(veu)
+		add_child(_fundo)
+	_fundo.visible = mostrar
+	_fundo_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if mostrar else SubViewport.UPDATE_DISABLED
+	if mostrar:
+		_vitrine.atualiza()
 
 
 func _tema() -> void:
 	var t := Theme.new()
 	t.default_font_size = 22
-	t.set_stylebox("normal", "Button", _caixa(Color("#14183a"), Color("#3a4580")))
-	t.set_stylebox("hover", "Button", _caixa(Color("#20265a"), Color("#6f80d0")))
+	t.set_stylebox("normal", "Button", _caixa(Color(0.08, 0.09, 0.23, 0.88), Color("#3a4580")))
+	t.set_stylebox("hover", "Button", _caixa(Color(0.13, 0.15, 0.35, 0.92), Color("#6f80d0")))
 	t.set_stylebox("focus", "Button", _caixa(Color(0, 0, 0, 0), AMARELO, 3))
-	t.set_stylebox("pressed", "Button", _caixa(Color("#3a3000"), AMARELO))
-	t.set_stylebox("disabled", "Button", _caixa(Color("#0c0f24"), Color("#20243a")))
+	t.set_stylebox("pressed", "Button", _caixa(Color(0.23, 0.19, 0.0, 0.92), AMARELO))
+	t.set_stylebox("disabled", "Button", _caixa(Color(0.05, 0.06, 0.14, 0.75), Color("#20243a")))
 	t.set_color("font_color", "Button", Color("#e8ecff"))
 	t.set_color("font_focus_color", "Button", AMARELO)
 	t.set_color("font_hover_color", "Button", Color.WHITE)
 	t.set_color("font_disabled_color", "Button", Color("#5a6080"))
-	t.set_stylebox("panel", "PanelContainer", _caixa(Color(0.03, 0.05, 0.14, 0.94), Color("#dfe6ff")))
-	t.set_stylebox("panel", "Panel", _caixa(Color(0.03, 0.05, 0.14, 0.94), Color("#dfe6ff")))
+	t.set_stylebox("panel", "PanelContainer", _caixa(Color(0.03, 0.05, 0.14, 0.88), Color("#dfe6ff")))
+	t.set_stylebox("panel", "Panel", _caixa(Color(0.03, 0.05, 0.14, 0.88), Color("#dfe6ff")))
+	t.set_color("font_outline_color", "Label", Color(0, 0, 0, 0.8))  # contorno só aparece onde se pede outline_size
 	t.set_color("font_color", "Label", Color("#e8ecff"))
 	t.set_color("default_color", "RichTextLabel", Color("#e8ecff"))
 	t.set_font_size("normal_font_size", "RichTextLabel", 21)
@@ -561,7 +621,10 @@ func tela(raiz: Control, titulo: String, info := "") -> VBoxContainer:
 	m.add_child(v)
 	var topo := HBoxContainer.new()
 	v.add_child(topo)
-	rotulo(topo, titulo, 24, AMARELO, true).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	fundo_menu(not em_corrida)
+	var tl := rotulo(topo, titulo, 24, AMARELO, true)
+	tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tl.add_theme_constant_override("outline_size", 6)
 	var din := "$ %d" % int(s.moedas) + ("   dívida $ %d" % int(s.divida) if int(s.divida) > 0 else "")
 	rotulo(topo, info if info != "" else din, 24, AMARELO)
 	return v

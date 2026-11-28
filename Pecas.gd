@@ -13,6 +13,78 @@ const AMA := "#eab308"
 const AZU := "#2462d8"
 
 static var _ci: CanvasItem
+const CEL := Vector2(100, 68)          # célula do atlas: ícone em 2x (96x64) + 2 px de folga para contorno e sombra
+const TIER := ["#c07a3a", "#c8d0e0", "#ffd400"]  # moldura do nível 1, 2 e 3: bronze, prata, ouro
+static var atlas: Texture2D            # todos os ícones desenhados uma vez (ver prepara)
+static var _cel := {}                  # id -> canto da célula no atlas
+static var _mat: Array = []            # [linha da garagem, vitrine da loja]
+
+
+## Desenha todos os ícones uma vez, em 2x e com pixels duros, num atlas que fica no Game (sobrevive à troca de cena).
+static func prepara() -> void:
+	if atlas:
+		return
+	var ids := [""]
+	for k in Game.PECAS:
+		for nv in Game.PECAS[k]:
+			for op in nv:
+				ids.append(op[0])
+	var cols := 8
+	var sv := SubViewport.new()
+	sv.size = Vector2i(int(CEL.x) * cols, int(CEL.y) * ceili(ids.size() / float(cols)))
+	sv.transparent_bg = true
+	sv.render_target_update_mode = SubViewport.UPDATE_ONCE
+	var no := Node2D.new()
+	sv.add_child(no)
+	for i in ids.size():
+		_cel[ids[i]] = Vector2(i % cols, i / cols) * CEL
+	no.draw.connect(func():
+		for id in _cel:
+			desenhar(no, id, _cel[id] + Vector2(50, 34), 2.0))
+	Game.add_child(sv)
+	await RenderingServer.frame_post_draw
+	atlas = sv.get_texture()
+	for b in [[0.0, 64.0], [1.0, 192.0]]:  # [brilho, altura]: linha da garagem (2x) e vitrine da loja (6x)
+		var m := ShaderMaterial.new()
+		m.shader = preload("res://peca.gdshader")
+		m.set_shader_parameter("brilho", b[0])
+		m.set_shader_parameter("altura", b[1])
+		_mat.append(m)
+
+
+## Nível (0..2) da peça id, para a cor da moldura; -1 = vaga vazia.
+static func nivel(id: String) -> int:
+	for k in Game.PECAS:
+		for n in 3:
+			for op in Game.PECAS[k][n]:
+				if op[0] == id:
+					return n
+	return -1
+
+
+## Área com o ícone da peça id (ou vaga vazia, id ""), ampliado esc vezes sobre 48x32; vitrine = flutua e brilha.
+static func icone(pai: Control, id: String, esc: float, vitrine := false) -> Control:
+	var c := Control.new()  # moldura do nível (fora do shader)
+	c.custom_minimum_size = Vector2(48, 32) * esc
+	var n := nivel(id)
+	c.draw.connect(func():
+		c.draw_rect(Rect2(Vector2.ZERO, c.size), Color(0, 0, 0, 0.35 if n >= 0 else 0.2))
+		c.draw_rect(Rect2(Vector2.ZERO, c.size), Color(TIER[n]) if n >= 0 else Color(1, 1, 1, 0.12), false, 2.0))
+	var img := Control.new()  # o ícone em si, com o shader de sprite
+	img.set_anchors_preset(Control.PRESET_FULL_RECT)
+	img.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	img.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	img.draw.connect(func():
+		if atlas == null:
+			desenhar(img, id, img.size / 2.0, esc)
+			return
+		var k := esc / 2.0
+		img.draw_texture_rect_region(atlas, Rect2(img.size / 2.0 - CEL * k / 2.0, CEL * k), Rect2(_cel[id], CEL)))
+	if atlas:
+		img.material = _mat[1 if vitrine else 0]
+	c.add_child(img)
+	pai.add_child(c)
+	return c
 
 
 static func _r(x: float, y: float, w: float, h: float, c) -> void:
@@ -176,11 +248,21 @@ static func desenhar(ci: CanvasItem, id: String, centro: Vector2, k: float) -> v
 			for i in 4:
 				_l(14, 12, 27 + i * 6, 22, AZU, 1.5)
 		# ---------------- carenagem
-		"parachoque":
-			_r(2, 12, 44, 12, ESC); _r(2, 12, 44, 2, "#5d6170")
-			for i in 3:
-				_r(8 + i * 14, 15, 6, 6, MET)
-		"saia": _r(0, 17, 48, 8, VER); _r(0, 17, 48, 2, "#ff6a5a"); _r(0, 23, 48, 2, "#8a1a1a")
+		"parachoque":  # para-choque dianteiro: grade, faróis de neblina e placa de reforço embaixo
+			_p(ESC, [2, 14, 8, 7, 40, 7, 46, 14, 46, 26, 2, 26]); _p("#5d6170", [8, 7, 40, 7, 42, 10, 6, 10])
+			_r(14, 13, 20, 7, PRE)
+			for i in 4:
+				_r(15, 14 + i * 2, 18, 1, "#4a4e5a")
+			_b(8, 18, 3, AMA); _b(40, 18, 3, AMA); _b(7, 17, 1, "#fff3b0"); _b(39, 17, 1, "#fff3b0")
+			_r(4, 22, 40, 4, MET); _r(4, 22, 40, 1, CLA)
+			for i in 5:
+				_r(7 + i * 8, 23, 2, 2, MEC)
+		"saia":  # silhueta do carro com a saia lateral vermelha rente ao chão
+			_p(ESC, [3, 21, 8, 14, 16, 13, 21, 6, 33, 6, 39, 13, 45, 15, 45, 21])
+			_p("#8fe0ff", [20, 12, 23, 8, 27, 8, 27, 12]); _p("#8fe0ff", [29, 12, 29, 8, 32, 8, 36, 12])
+			_r(3, 20, 42, 2, "#2a2c34")
+			_r(6, 22, 36, 4, VER); _r(6, 22, 36, 1, "#ff6a5a")
+			_b(12, 23, 4.5, BOR); _b(37, 23, 4.5, BOR); _b(12, 23, 2, MET); _b(37, 23, 2, MET)
 		"aerofolio":
 			_r(10, 11, 3, 16, PRE); _r(35, 11, 3, 16, PRE); _r(2, 6, 44, 6, ESC); _r(2, 6, 44, 2, "#5d6170")
 			_r(0, 3, 3, 11, VER); _r(45, 3, 3, 11, VER)
