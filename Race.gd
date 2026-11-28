@@ -156,6 +156,7 @@ var _rp := PackedVector2Array()  # buffers da pista: vértices, cores e índices
 var _rc := PackedColorArray()
 var _ri := PackedInt32Array()
 var _rn := 0                     # quadriláteros acumulados no quadro
+var p3 = null                    # mundo 3D retrô (Pista3D.gd) quando Game.s.graf == "3d"
 
 
 func _ready() -> void:
@@ -206,6 +207,11 @@ func _ready() -> void:
 	_cria_rivais()
 	_cria_atlas()  # depois dos rivais: os carros deles também vão para o atlas
 	_cria_painel()
+	if Game.s.get("graf", "2d") == "3d":
+		vp.own_world_3d = true
+		p3 = preload("res://Pista3D.gd").new()
+		vp.add_child(p3)
+		p3.monta(self)
 	cv.draw.connect(_desenha)
 	Som.musica(cat if cat in ["rali", "formula"] else "corrida%d" % (g + 1))  # rali e formula têm faixa própria (musica/<cat>.*)
 
@@ -971,6 +977,10 @@ func _desenha() -> void:
 	var W := float(vp.size.x)
 	var H := float(vp.size.y)
 	if W < 10 or N == 0:
+		return
+	if p3:  # modo 3D: o mundo é desenhado pelo Pista3D; aqui por cima só vai o HUD
+		p3.quadro()
+		_hud(W, H)
 		return
 	_ox = 0.0
 	_oy = 0.0

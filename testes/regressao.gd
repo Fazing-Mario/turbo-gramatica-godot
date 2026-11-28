@@ -29,8 +29,9 @@ func _init() -> void:
 	velho.ups.gt.motor.append(1)
 	gar_ok = gar_ok and velho.ups.rali.motor.size() == 2  # comprar no GT não muda o rali
 	print("REG garagens ", "ok" if gar_ok else "FALHA na migração")
-	for qual in ["alta", "leve"]:
-		G.s.qual = qual
+	for qual in ["alta", "leve", "3d"]:  # "3d" = gráficos 3D retrô com qualidade alta
+		G.s.graf = "3d" if qual == "3d" else "2d"
+		G.s.qual = "alta" if qual == "3d" else qual
 		for caso in [["gt", 0], ["stock", 3], ["rali", 7], ["formula", 11]]:
 			G.s.cat = caso[0]
 			G.gp = caso[1]
@@ -44,7 +45,7 @@ func _init() -> void:
 			for i in 200:
 				await process_frame
 			Input.action_release("accelerate")
-			print("REG corrida ", qual, " ", caso, " DRAW=", r.DRAW, " quads=", r._rp.size() / 4, " vel=", snappedf(r.speed, 1.0), " pos=", r._posicao())
+			print("REG corrida ", qual, " ", caso, " 3d=", r.p3 != null, " DRAW=", r.DRAW, " quads=", r._rp.size() / 4, " vel=", snappedf(r.speed, 1.0), " pos=", r._posicao())
 			r.queue_free()
 			await process_frame
 	G.s.qual = "auto"

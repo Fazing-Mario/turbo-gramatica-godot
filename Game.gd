@@ -183,7 +183,7 @@ func _ready() -> void:
 # ------------------------------------------------------------ progresso
 func _carrega() -> Dictionary:
 	var d := {"moedas": 500, "ups": {}, "carro": 0, "cor": 0, "cores": [0], "res": {}, "err": {}, "visto": {}, "ac": 0, "tot": 0, "vol": [0.5, 0.7], "manual": false, "divida": 0,
-		"cat": "gt", "eqres": {}, "equipes": [[0, 1], [2, 3], [4, 5], [6, 7], [8, 9], [10, EU]], "qual": "auto"}
+		"cat": "gt", "eqres": {}, "equipes": [[0, 1], [2, 3], [4, 5], [6, 7], [8, 9], [10, EU]], "qual": "auto", "graf": "2d"}
 	if FileAccess.file_exists(SAVE):
 		var lido = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
 		if lido is Dictionary:
@@ -192,6 +192,8 @@ func _carrega() -> Dictionary:
 		d.cat = "gt"
 	if not d.qual in ["auto", "alta", "leve"]:
 		d.qual = "auto"
+	if not d.graf in ["2d", "3d"]:
+		d.graf = "2d"
 	_migra_ups(d)
 	d.res = _migra_res(d.res)
 	d.equipes = d.equipes.map(func(e): return [int(e[0]), int(e[1])])  # o JSON devolve float

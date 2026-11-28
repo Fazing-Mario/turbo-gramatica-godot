@@ -254,6 +254,10 @@ func opcoes(confirmar := false) -> void:
 		Game.salvar()
 		opcoes())
 	Game.rotulo(l, "Leve = pista mais curta e som mais simples (bom para PCs fracos). A pista muda na próxima corrida; o som, ao reabrir o jogo.", 14, Color("#9fb4ff"), true)
+	Game.botao(l, "GRÁFICOS: %s" % ("3D RETRÔ (PS1)" if Game.s.graf == "3d" else "2D CLÁSSICO"), func():
+		Game.s.graf = "2d" if Game.s.graf == "3d" else "3d"
+		Game.salvar()
+		opcoes())
 	Game.botao(l, "TELA CHEIA", func():
 		var cheia := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if cheia else DisplayServer.WINDOW_MODE_FULLSCREEN))
