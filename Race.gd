@@ -207,7 +207,7 @@ func _ready() -> void:
 	_cria_rivais()
 	_cria_atlas()  # depois dos rivais: os carros deles também vão para o atlas
 	_cria_painel()
-	if Game.s.get("graf", "2d") == "3d":
+	if Game.s.graf == "3d":
 		vp.own_world_3d = true
 		p3 = preload("res://Pista3D.gd").new()
 		vp.add_child(p3)

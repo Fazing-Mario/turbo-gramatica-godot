@@ -58,7 +58,7 @@ Em **CONTROLES E OPÇÕES** você encontra:
   - `auto` escolhe sozinho. Computadores com 2 núcleos ou menos já entram no modo leve.
   - `leve` deixa a pista mais curta e o som mais simples. Use se o jogo ficar travando.
   - A pista muda na próxima corrida. O som muda ao reabrir o jogo.
-- **Gráficos**: `2D CLÁSSICO` (pixel art, como os jogos de corrida de 16 bits) ou `3D RETRÔ (PS1)` (3D low-poly com o visual dos jogos de PlayStation 1 e Nintendo 64). A corrida é a mesma nos dois; vale a partir da próxima corrida.
+- **Gráficos**: `3D RETRÔ (PS1)` (padrão: 3D low-poly com o visual dos jogos de PlayStation 1 e Nintendo 64, com árvores balançando, torcida animada, faróis à noite, nuvens, neve e efeitos de velocidade e nitro) ou `2D CLÁSSICO` (pixel art, como os jogos de corrida de 16 bits). A corrida é a mesma nos dois; vale a partir da próxima corrida. Se o 3D ficar lento, troque para o 2D.
 
 ## Onde ficam os dados
 

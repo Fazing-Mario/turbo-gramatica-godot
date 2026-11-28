@@ -30,6 +30,9 @@ var cenario_ok := false
 var _v := PackedVector3Array()      # buffers de montagem (ver _quad e _bloco)
 var _c := PackedColorArray()
 var _u := PackedVector2Array()
+var _u2 := PackedVector2Array()     # só no cenário: distância no atlas até o próximo quadro de animação
+var pos_fx: ShaderMaterial          # efeitos de tela por cima do 3D (velocidade, nitro, neve, vinheta)
+const PLANTAS := ["arvore", "pinheiro", "palmeira", "arbusto"]
 
 
 func monta(race) -> void:
@@ -78,6 +81,26 @@ func monta(race) -> void:
 	mc.render_priority = -10
 	ceu.material_override = mc
 	add_child(ceu)
+	var noite := 1.0 if r.T[6] else 0.0
+	for m in [m_mundo, m_cen, m_cor]:
+		m.set_shader_parameter("noite", noite)
+	mc.set_shader_parameter("nuvens", 1.0 - noite)
+	# efeitos de tela: um quadrado na frente da câmera, desenhado antes do HUD (2D), que fica nítido
+	pos_fx = ShaderMaterial.new()
+	pos_fx.shader = preload("res://tela_fx.gdshader")
+	var g0: Color = r.C.g0
+	pos_fx.set_shader_parameter("neve", 1.0 if g0.get_luminance() > 0.75 else 0.0)
+	pos_fx.render_priority = 100
+	var fx := MeshInstance3D.new()
+	var qm := QuadMesh.new()
+	qm.size = Vector2(2, 2)
+	fx.mesh = qm
+	fx.material_override = pos_fx
+	fx.extra_cull_margin = 16384.0
+	cam.add_child(fx)
+	var crt := ShaderMaterial.new()
+	crt.shader = preload("res://crt.gdshader")
+	r.get_node("Tela").material = crt
 
 
 func _mat(modo: int, tex: Texture2D) -> ShaderMaterial:
@@ -119,11 +142,13 @@ func _fecha(mat: Material, malha: ArrayMesh = null) -> ArrayMesh:
 		arr[Mesh.ARRAY_VERTEX] = _v
 		arr[Mesh.ARRAY_COLOR] = _c
 		arr[Mesh.ARRAY_TEX_UV] = _u if _u.size() == _v.size() else null
+		arr[Mesh.ARRAY_TEX_UV2] = _u2 if _u2.size() == _v.size() else null
 		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 		m.surface_set_material(m.get_surface_count() - 1, mat)
 	_v = PackedVector3Array()
 	_c = PackedColorArray()
 	_u = PackedVector2Array()
+	_u2 = PackedVector2Array()
 	return m
 
 
@@ -184,8 +209,20 @@ func _poe_cenario() -> void:
 					u1 = tu
 				var v0: float = rg.position.y / 2048.0
 				var v1: float = rg.end.y / 2048.0
-				_quad(a, z, z + Vector3.UP * alto, a + Vector3.UP * alto, Color.WHITE,
+				# animação no shader: plantas balançam; torcida (2 quadros) e bandeira (4) trocam de quadro
+				var nq := _quadros(e.k, reg)
+				var passo := Vector2.ZERO
+				if nq > 1:
+					passo = (reg[e.k[1]].position - rg.position) / 2048.0
+				var fase := fposmod(k * 0.618 + e.off, 1.0)
+				var sob := Color(1.0 if e.t in PLANTAS else 0.0, nq / 4.0, 0.0, fase)
+				_quad(a, z, z + Vector3.UP * alto, a + Vector3.UP * alto, sob,
 					Vector2(u0, v1), Vector2(u1, v1), Vector2(u1, v0), Vector2(u0, v0))
+				var n := _c.size()
+				for t in [2, 4, 5]:  # vértices de cima (ver a ordem em _quad)
+					_c[n - 6 + t] = Color(sob.r, sob.g, 1.0, fase)
+				for t in 6:
+					_u2.append(passo)
 		_fecha(m_cen, b[0].mesh)
 	m_cen.set_shader_parameter("tex", r._atlas)
 	# caixas "?": cubos com a arte da caixa em todas as faces
@@ -197,7 +234,7 @@ func _poe_cenario() -> void:
 	var cantos := [Vector3(-t, -t, -t), Vector3(t, -t, -t), Vector3(t, t, -t), Vector3(-t, t, -t),
 		Vector3(-t, -t, t), Vector3(t, -t, t), Vector3(t, t, t), Vector3(-t, t, t)]
 	for f in [[0, 1, 2, 3], [5, 4, 7, 6], [4, 0, 3, 7], [1, 5, 6, 2], [3, 2, 6, 7], [4, 5, 1, 0]]:
-		_quad(cantos[f[0]], cantos[f[1]], cantos[f[2]], cantos[f[3]], Color.WHITE, uv[0], uv[1], uv[2], uv[3])
+		_quad(cantos[f[0]], cantos[f[1]], cantos[f[2]], cantos[f[3]], Color(0, 0, 0, 0), uv[0], uv[1], uv[2], uv[3])
 	var cubo := _fecha(m_cen)
 	for pk in r.pk:
 		var mi := MeshInstance3D.new()
@@ -205,6 +242,17 @@ func _poe_cenario() -> void:
 		mi.position = _ponto(pk.i, pk.off * r.RW * S) + Vector3.UP * 1.6
 		add_child(mi)
 		caixas.append(mi)
+
+
+## Quantos quadros o shader alterna: os do atlas, desde que fiquem a passos iguais (senão, só os 2 primeiros).
+func _quadros(ks: Array, reg: Dictionary) -> int:
+	if ks.size() < 2 or not reg.has(ks[1]):
+		return 1
+	var passo: Vector2 = reg[ks[1]].position - reg[ks[0]].position
+	for j in range(2, ks.size()):
+		if not reg.has(ks[j]) or reg[ks[j]].position - reg[ks[0]].position != passo * j:
+			return 2
+	return ks.size()
 
 
 ## Caixa colorida com sombreado fixo por face (topo claro, laterais médias, frente/trás mais escuras).
@@ -281,6 +329,15 @@ func quadro() -> void:
 	cam.look_at_from_position(pc, _ponto(s_eu + 6.0, r.x * L * 0.6) + Vector3.UP * 1.2)
 	ceu.position = pc
 	_poe_carro(eu, s_eu, r.x * L, r.steer * 0.25, r.nitro_t > 0)
+	var vel: float = clampf(r.speed / r.VMAX, 0.0, 1.5)
+	var nit: float = clampf(r.nitro_t, 0.0, 1.0)  # some no último segundo do nitro
+	cam.fov = 62.0 + vel * 5.0 + nit * 10.0
+	pos_fx.set_shader_parameter("vel", vel)
+	pos_fx.set_shader_parameter("nitro", nit)
+	var dir := -eu.global_transform.basis.z
+	for m in [m_mundo, m_cen, m_cor]:
+		m.set_shader_parameter("farol", eu.global_position)
+		m.set_shader_parameter("farol_dir", dir)
 	for j in rivais.size():
 		var c: Dictionary = r.cars[j]
 		var sz: float = c.z / r.SEG
